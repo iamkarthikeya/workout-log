@@ -3,37 +3,50 @@
 <head>
 <meta charset="utf-8">
 <title>Workout Log</title>
-<meta name="claude:search" content="A mobile-friendly workout logger. Enter an exercise, the weight used and the reps done, and each set is saved on the device. Sets can be sent to a Google Form through a pre-filled link or copied out as CSV. Similar to a gym tracker or lifting log.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
-:root{--bg:#f6f6f3;--card:#fff;--text:#1c1c1a;--muted:#6b6b66;--accent:#d9480f;--accent-t:#fff;--line:#e3e3dd;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141413;--card:#1f1f1d;--text:#f0f0ec;--muted:#9a9a93;--accent:#ff7a3d;--accent-t:#141413;--line:#33332f;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#141413;--card:#1f1f1d;--text:#f0f0ec;--muted:#9a9a93;--accent:#ff7a3d;--accent-t:#141413;--line:#33332f;color-scheme:dark}
+:root{--bg:#f6f6f3;--card:#fff;--text:#1c1c1a;--muted:#6b6b66;--accent:#d9480f;--accent-t:#fff;--line:#e3e3dd;--ok:#2b8a3e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141413;--card:#1f1f1d;--text:#f0f0ec;--muted:#9a9a93;--accent:#ff7a3d;--accent-t:#141413;--line:#33332f;--ok:#69db7c;color-scheme:dark}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:520px;margin:0 auto;padding:16px}
-h1{font-size:1.5rem;margin:4px 0 14px}
+h1{font-size:1.4rem;margin:4px 0 14px}
 h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:22px 0 8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
 label{display:block;font-size:.8rem;color:var(--muted);margin-bottom:4px}
 input{width:100%;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px}
 .row{display:flex;gap:10px;margin-top:10px}.row>div{flex:1}
-button,.btn{font:inherit;border:0;border-radius:10px;padding:12px 14px;cursor:pointer;text-decoration:none;display:inline-block;text-align:center}
+button{font:inherit;border:0;border-radius:10px;padding:12px 14px;cursor:pointer}
 .primary{background:var(--accent);color:var(--accent-t);font-weight:600;width:100%;margin-top:12px}
 .ghost{background:transparent;color:var(--muted);border:1px solid var(--line);padding:6px 10px;font-size:.8rem}
-.set{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
-.set:first-child{border-top:0}
-.set .main{flex:1}.set b{font-weight:600}.set small{color:var(--muted);display:block}
-.day{font-size:.85rem;color:var(--muted);margin:14px 0 2px}
+.fin{background:var(--accent);color:var(--accent-t);padding:6px 12px;font-size:.85rem;font-weight:600}
+.day{font-size:.85rem;color:var(--muted);margin:16px 0 6px}.day:first-child{margin-top:0}
+.grp{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:10px}
+.gh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 0 4px}
+.ok{color:var(--ok);font-size:.85rem}
+.set{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.set span{flex:1}.set small{color:var(--muted)}
 .empty{color:var(--muted);text-align:center;padding:14px 0}
 textarea{width:100%;height:110px;font:12px/1.4 ui-monospace,monospace;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px}
-details summary{cursor:pointer;font-weight:600}
 p.hint{color:var(--muted);font-size:.85rem;margin:8px 0 0}
 </style>
 </head>
 <body>
 <main>
-<h1>🏋️ Workout Log</h1>
+<div id="login" hidden>
+  <h1>🏋️ Workout Log</h1>
+  <div class="card">
+    <label for="un">Your name</label>
+    <input id="un" placeholder="e.g. Karthikeya" autocomplete="off" maxlength="30">
+    <button class="primary" id="go">Continue</button>
+    <p class="hint">Each name keeps its own workout history on this device. Your name is also sent with every workout to the Google Form.</p>
+  </div>
+</div>
+<div id="app" hidden>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+  <h1 id="hi">🏋️ Workout Log</h1>
+  <button class="ghost" id="logout">Switch user</button>
+</div>
 
 <div class="card">
   <label for="ex">Exercise</label>
@@ -44,6 +57,7 @@ p.hint{color:var(--muted);font-size:.85rem;margin:8px 0 0}
     <div><label for="r">Reps</label><input id="r" type="number" inputmode="numeric" min="1" placeholder="0"></div>
   </div>
   <button class="primary" id="add">Add set</button>
+  <p class="hint">Add every set of an exercise, then tap “Finish exercise” to save them as one entry in the form.</p>
 </div>
 
 <h2>History</h2>
@@ -55,71 +69,89 @@ p.hint{color:var(--muted);font-size:.85rem;margin:8px 0 0}
   <textarea id="csv" readonly hidden></textarea>
   <p class="hint">Tap the box, select all and copy to paste into Google Sheets.</p>
 </div>
+</div>
 </main>
 
 <script>
 (function(){
-  var KEY='workout-sets-v1', CKEY='workout-cfg-v1';
-  var sets=[], cfg={};
+  var KEY='',USERKEY='workout-user-v1',user='',sets=[];
+  var cfg={url:'https://docs.google.com/forms/d/e/1FAIpQLSdA1cdnNT-Vqfzy5jPlVVTyjRPQDUtg-GHOutRr4MXvwn51WQ/viewform',ex:'343231675',w:'1820357570',r:'9519239',d:'438478937',n:'878690486'};
+  var busy={};
+  var $=function(id){return document.getElementById(id)};
   function load(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
   function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
-  var DEF={url:'https://docs.google.com/forms/d/e/1FAIpQLSdA1cdnNT-Vqfzy5jPlVVTyjRPQDUtg-GHOutRr4MXvwn51WQ/viewform',ex:'343231675',w:'1820357570',r:'9519239',d:'438478937'};
-  sets=load(KEY,[]); cfg=load(CKEY,{});
-  cfg=DEF;
-  var $=function(id){return document.getElementById(id)};
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
   function ymd(t){var d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-  function link(s){
-    if(!cfg.url||!cfg.ex)return '';
-    var base=cfg.url.split('?')[0].replace(/\/(edit|viewform).*$/,'')+'/viewform';
-    var p=['usp=pp_url','entry.'+cfg.ex+'='+encodeURIComponent(s.ex)];
-    if(cfg.w)p.push('entry.'+cfg.w+'='+encodeURIComponent(s.w));
-    if(cfg.r)p.push('entry.'+cfg.r+'='+encodeURIComponent(s.r));
-    if(cfg.d)p.push('entry.'+cfg.d+'='+encodeURIComponent(ymd(s.t)));
-    return base+'?'+p.join('&');
-  }
-  function sync(s){
-    if(!cfg.url||!cfg.ex||s.sent)return;
+  function gkey(s){return ymd(s.t)+'|'+s.ex.toLowerCase()}
+
+  // Send all unsent sets of one exercise on one day as ONE form entry
+  function sendGroup(key){
+    if(busy[key])return;
+    var list=sets.filter(function(s){return !s.sent&&gkey(s)===key}).sort(function(a,b){return a.t-b.t});
+    if(!list.length)return;
+    busy[key]=1;
     var base=cfg.url.split('?')[0].replace(/\/(edit|viewform|formResponse).*$/,'')+'/formResponse';
     var b=new URLSearchParams();
-    b.append('entry.'+cfg.ex,s.ex);
-    if(cfg.w)b.append('entry.'+cfg.w,s.w);
-    if(cfg.r)b.append('entry.'+cfg.r,s.r);
-    if(cfg.d)b.append('entry.'+cfg.d,ymd(s.t));
+    b.append('entry.'+cfg.ex,list[0].ex);
+    b.append('entry.'+cfg.w,list.map(function(s){return s.w}).join(', '));
+    b.append('entry.'+cfg.r,list.map(function(s){return s.r}).join(', '));
+    b.append('entry.'+cfg.d,ymd(list[0].t));
+    if(cfg.n)b.append('entry.'+cfg.n,user);
     fetch(base,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:b.toString()})
-      .then(function(){s.sent=true;save(KEY,sets);render()}).catch(function(){});
+      .then(function(){list.forEach(function(s){s.sent=true});save(KEY,sets);delete busy[key];render()})
+      .catch(function(){delete busy[key];render()});
+    render();
   }
-  function syncAll(){sets.forEach(sync)}
+  // Earlier days' unsent exercises are sent automatically; today's wait for "Finish exercise"
+  function syncOld(){
+    var today=ymd(Date.now()),seen={};
+    sets.forEach(function(s){var k=gkey(s);if(!s.sent&&ymd(s.t)!==today&&!seen[k]){seen[k]=1;sendGroup(k)}});
+  }
+
   function render(){
     var names=[],seen={};
     sets.forEach(function(s){var k=s.ex.toLowerCase();if(!seen[k]){seen[k]=1;names.push(s.ex)}});
     $('exlist').innerHTML=names.map(function(n){return '<option value="'+esc(n)+'">'}).join('');
     if(!sets.length){$('hist').innerHTML='<div class="empty">No sets yet. Add your first one above.</div>';return}
-    var out='',last='';
-    sets.slice().reverse().forEach(function(s){
+    var days=[],dm={};
+    sets.forEach(function(s){
       var d=ymd(s.t);
-      if(d!==last){out+='<div class="day">'+(d===ymd(Date.now())?'Today':d)+'</div>';last=d}
-      var l=cfg.url&&cfg.ex;
-      out+='<div class="set"><div class="main"><b>'+esc(s.ex)+'</b><small>'+s.w+' kg × '+s.r+' reps</small></div>'
-        +(l?(s.sent?'<small>✓ saved</small>':'<button class="ghost" data-sync="'+s.id+'">Retry</button>'):'')
-        +'<button class="ghost" data-del="'+s.id+'" aria-label="Delete set">✕</button></div>';
+      if(!dm[d]){dm[d]={list:[],idx:{}};days.push(d)}
+      var k=s.ex.toLowerCase();
+      if(dm[d].idx[k]===undefined){dm[d].idx[k]=dm[d].list.length;dm[d].list.push({key:gkey(s),name:s.ex,sets:[]})}
+      dm[d].list[dm[d].idx[k]].sets.push(s);
+    });
+    var out='',today=ymd(Date.now());
+    days.slice().reverse().forEach(function(d){
+      out+='<div class="day">'+(d===today?'Today':d)+'</div>';
+      dm[d].list.slice().reverse().forEach(function(g){
+        var open=g.sets.filter(function(s){return !s.sent}).length;
+        out+='<div class="grp"><div class="gh"><b>'+esc(g.name)+'</b>'
+          +(open?'<button class="fin" data-fin="'+esc(g.key)+'"'+(busy[g.key]?' disabled':'')+'>'+(busy[g.key]?'Saving…':'Finish exercise')+'</button>':'<span class="ok">✓ saved</span>')
+          +'</div>';
+        g.sets.forEach(function(s,i){
+          out+='<div class="set"><span><small>Set '+(i+1)+'</small> &nbsp;'+s.w+' kg × '+s.r+' reps</span>'
+            +'<button class="ghost" data-del="'+s.id+'" aria-label="Delete set">✕</button></div>';
+        });
+        out+='</div>';
+      });
     });
     $('hist').innerHTML=out;
   }
+
   $('add').onclick=function(){
     var ex=$('ex').value.trim(),w=parseFloat($('w').value),r=parseInt($('r').value,10);
     if(!ex||isNaN(w)||isNaN(r)||r<1){$('ex').focus();return}
-    sets.push({id:Date.now(),t:Date.now(),ex:ex,w:w,r:r});
-    save(KEY,sets);$('r').value='';render();$('r').focus();sync(sets[sets.length-1]);
+    sets.push({id:Date.now(),t:Date.now(),ex:ex,w:w,r:r,u:user});
+    save(KEY,sets);$('r').value='';render();$('r').focus();
   };
   $('ex').addEventListener('change',function(){
     var k=$('ex').value.trim().toLowerCase();
     for(var i=sets.length-1;i>=0;i--){if(sets[i].ex.toLowerCase()===k){$('w').value=sets[i].w;break}}
   });
   $('hist').addEventListener('click',function(e){
-    var id=e.target.getAttribute&&e.target.getAttribute('data-del');
-    var sid=e.target.getAttribute&&e.target.getAttribute('data-sync');
-    if(sid){sets.forEach(function(s){if(String(s.id)===sid)sync(s)})}
+    var t=e.target,fin=t.getAttribute&&t.getAttribute('data-fin'),id=t.getAttribute&&t.getAttribute('data-del');
+    if(fin)sendGroup(fin);
     if(id){sets=sets.filter(function(s){return String(s.id)!==id});save(KEY,sets);render()}
   });
   $('csvbtn').onclick=function(){
@@ -127,7 +159,21 @@ p.hint{color:var(--muted);font-size:.85rem;margin:8px 0 0}
     t.value='date,exercise,weight_kg,reps\n'+sets.map(function(s){return [ymd(s.t),'"'+s.ex.replace(/"/g,'""')+'"',s.w,s.r].join(',')}).join('\n');
     t.hidden=false;t.focus();t.select();
   };
-  render();syncAll();
+
+  function start(name){
+    user=name;KEY='workout-sets-v1:'+name.toLowerCase();
+    try{localStorage.setItem(USERKEY,name)}catch(e){}
+    sets=load(KEY,[]);
+    $('login').hidden=true;$('app').hidden=false;
+    $('hi').textContent='Hi, '+name+' 👋';
+    $('csv').hidden=true;render();syncOld();
+  }
+  function showLogin(){$('app').hidden=true;$('login').hidden=false;$('un').value='';$('un').focus()}
+  $('go').onclick=function(){var n=$('un').value.trim();if(n)start(n);else $('un').focus()};
+  $('un').addEventListener('keydown',function(e){if(e.key==='Enter')$('go').click()});
+  $('logout').onclick=function(){try{localStorage.removeItem(USERKEY)}catch(e){}sets=[];user='';showLogin()};
+  var last='';try{last=localStorage.getItem(USERKEY)||''}catch(e){}
+  if(last)start(last);else showLogin();
 })();
 </script>
 </body>
