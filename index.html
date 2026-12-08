@@ -23,7 +23,7 @@ button{font:inherit;border:0;border-radius:10px;padding:12px 14px;cursor:pointer
 .day{font-size:.85rem;color:var(--muted);margin:16px 0 6px}.day:first-child{margin-top:0}
 .grp{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:10px}
 .gh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 0 4px}
-.ok{color:var(--ok);font-size:.85rem}
+.ok{color:var(--ok);font-size:.85rem}.pend{color:var(--muted);font-size:.85rem}
 .set{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
 .set span{flex:1}.set small{color:var(--muted)}
 .empty{color:var(--muted);text-align:center;padding:14px 0}
@@ -44,8 +44,8 @@ p.hint{color:var(--muted);font-size:.85rem;margin:8px 0 0}
 </div>
 <div id="app" hidden>
 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-  <h1 id="hi">🏋️ Workout Log</h1>
-  <button class="ghost" id="logout">Switch user</button>
+  <button class="ghost" id="logout">← Back</button>
+  <h1 id="hi" style="flex:1;text-align:right">🏋️ Workout Log</h1>
 </div>
 
 <div class="card">
@@ -57,18 +57,13 @@ p.hint{color:var(--muted);font-size:.85rem;margin:8px 0 0}
     <div><label for="r">Reps</label><input id="r" type="number" inputmode="numeric" min="1" placeholder="0"></div>
   </div>
   <button class="primary" id="add">Add set</button>
-  <p class="hint">Add every set of an exercise, then tap “Finish exercise” to save them as one entry in the form.</p>
+  <p class="hint">Add the sets for all your exercises, then tap “Finish workout” once to save everything to the form.</p>
 </div>
 
 <h2>History</h2>
 <div class="card" id="hist"></div>
 
-<h2>Export</h2>
-<div class="card">
-  <button class="primary" id="csvbtn" style="margin-top:0">Show CSV</button>
-  <textarea id="csv" readonly hidden></textarea>
-  <p class="hint">Tap the box, select all and copy to paste into Google Sheets.</p>
-</div>
+<button class="primary" id="finish" hidden>Finish workout</button>
 </div>
 </main>
 
@@ -112,7 +107,7 @@ p.hint{color:var(--muted);font-size:.85rem;margin:8px 0 0}
     var names=[],seen={};
     sets.forEach(function(s){var k=s.ex.toLowerCase();if(!seen[k]){seen[k]=1;names.push(s.ex)}});
     $('exlist').innerHTML=names.map(function(n){return '<option value="'+esc(n)+'">'}).join('');
-    if(!sets.length){$('hist').innerHTML='<div class="empty">No sets yet. Add your first one above.</div>';return}
+    if(!sets.length){$('hist').innerHTML='<div class="empty">No sets yet. Add your first one above.</div>';$('finish').hidden=true;return}
     var days=[],dm={};
     sets.forEach(function(s){
       var d=ymd(s.t);
@@ -127,7 +122,7 @@ p.hint{color:var(--muted);font-size:.85rem;margin:8px 0 0}
       dm[d].list.slice().reverse().forEach(function(g){
         var open=g.sets.filter(function(s){return !s.sent}).length;
         out+='<div class="grp"><div class="gh"><b>'+esc(g.name)+'</b>'
-          +(open?'<button class="fin" data-fin="'+esc(g.key)+'"'+(busy[g.key]?' disabled':'')+'>'+(busy[g.key]?'Saving…':'Finish exercise')+'</button>':'<span class="ok">✓ saved</span>')
+          +(open?'<span class="pend">'+(busy[g.key]?'Saving…':'Not saved yet')+'</span>':'<span class="ok">✓ saved</span>')
           +'</div>';
         g.sets.forEach(function(s,i){
           out+='<div class="set"><span><small>Set '+(i+1)+'</small> &nbsp;'+s.w+' kg × '+s.r+' reps</span>'
@@ -137,8 +132,15 @@ p.hint{color:var(--muted);font-size:.85rem;margin:8px 0 0}
       });
     });
     $('hist').innerHTML=out;
+    var pending=sets.some(function(s){return !s.sent}),anyBusy=Object.keys(busy).length>0;
+    $('finish').hidden=!pending;$('finish').disabled=anyBusy;$('finish').textContent=anyBusy?'Saving…':'Finish workout';
+  }
+  function sendAll(){
+    var seen={};
+    sets.forEach(function(s){var k=gkey(s);if(!s.sent&&!seen[k]){seen[k]=1;sendGroup(k)}});
   }
 
+  $('finish').onclick=sendAll;
   $('add').onclick=function(){
     var ex=$('ex').value.trim(),w=parseFloat($('w').value),r=parseInt($('r').value,10);
     if(!ex||isNaN(w)||isNaN(r)||r<1){$('ex').focus();return}
@@ -150,23 +152,16 @@ p.hint{color:var(--muted);font-size:.85rem;margin:8px 0 0}
     for(var i=sets.length-1;i>=0;i--){if(sets[i].ex.toLowerCase()===k){$('w').value=sets[i].w;break}}
   });
   $('hist').addEventListener('click',function(e){
-    var t=e.target,fin=t.getAttribute&&t.getAttribute('data-fin'),id=t.getAttribute&&t.getAttribute('data-del');
-    if(fin)sendGroup(fin);
+    var t=e.target,id=t.getAttribute&&t.getAttribute('data-del');
     if(id){sets=sets.filter(function(s){return String(s.id)!==id});save(KEY,sets);render()}
   });
-  $('csvbtn').onclick=function(){
-    var t=$('csv');
-    t.value='date,exercise,weight_kg,reps\n'+sets.map(function(s){return [ymd(s.t),'"'+s.ex.replace(/"/g,'""')+'"',s.w,s.r].join(',')}).join('\n');
-    t.hidden=false;t.focus();t.select();
-  };
-
   function start(name){
     user=name;KEY='workout-sets-v1:'+name.toLowerCase();
     try{localStorage.setItem(USERKEY,name)}catch(e){}
     sets=load(KEY,[]);
     $('login').hidden=true;$('app').hidden=false;
     $('hi').textContent='Hi, '+name+' 👋';
-    $('csv').hidden=true;render();syncOld();
+    render();syncOld();
   }
   function showLogin(){$('app').hidden=true;$('login').hidden=false;$('un').value='';$('un').focus()}
   $('go').onclick=function(){var n=$('un').value.trim();if(n)start(n);else $('un').focus()};
