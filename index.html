@@ -57,6 +57,22 @@ p.hint{color:var(--muted);font-size:.82rem;margin:8px 0 0}
 .tag.no{background:var(--no-bg);color:var(--no-t)}
 .none{background:var(--no-bg);color:var(--no-t);border-radius:12px;padding:10px;text-align:center;font-size:.88rem;margin-top:8px}
 .empty{color:var(--muted);text-align:center;padding:12px 0;font-size:.9rem}
+
+.badge{font-size:.68rem;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border-radius:6px;padding:1px 7px;margin-left:8px;vertical-align:1px}
+textarea{width:100%;font:inherit;color:var(--text);background:var(--field);border:1.5px solid var(--line);border-radius:12px;padding:12px;outline:none;resize:vertical}
+textarea:focus{border-color:var(--accent)}
+.chk{display:flex;gap:8px;align-items:center;font-size:.85rem;margin-top:14px;color:var(--text);font-weight:500}
+.chk input{width:auto}
+details.pl{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:8px;background:var(--field)}
+details.pl summary{cursor:pointer;list-style:none}
+details.pl summary::-webkit-details-marker{display:none}
+details.pl .set small{color:var(--accent);font-weight:600;margin-left:6px}
+details.pl p.hint{margin:6px 0 0}
+.alt{margin-top:8px;padding:10px;border-radius:12px;background:var(--card);border:1px dashed var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip{background:var(--field);border:1.5px solid var(--line);color:var(--text);padding:6px 10px;border-radius:999px;font-size:.82rem;text-align:left}
+.chip small{display:block;color:var(--muted);font-size:.7rem}
+details.pl .set .ghost{padding:4px 8px}
 </style>
 </head>
 <body>
@@ -114,6 +130,34 @@ p.hint{color:var(--muted);font-size:.82rem;margin:8px 0 0}
     <p class="msg" id="msg"></p>
   </div>
 
+  <div class="card" id="coach">
+    <p class="ct">🤖 AI Coach</p>
+    <div id="plan"></div>
+    <p class="msg" id="pmsg"></p>
+    <div id="pform" hidden>
+      <label for="pg" style="margin-top:6px">Your goal</label>
+      <select id="pg"><option value="fatloss">Fat loss</option><option value="muscle">Muscle gain</option><option value="strength">Strength</option><option value="stamina">Stamina / endurance</option><option value="general">General fitness</option></select>
+      <label for="ps">Training split</label>
+      <select id="ps"><option value="bro">One muscle a day</option><option value="ppl">Push / Pull / Legs</option><option value="ul">Upper / Lower body</option><option value="fb">Full body</option></select>
+      <div class="row">
+        <div><label for="pdays">Days per week</label><select id="pdays"><option>3</option><option>4</option><option selected>5</option><option>6</option></select></div>
+        <div><label for="plv">Experience</label><select id="plv"><option value="beginner">Beginner</option><option value="intermediate" selected>Intermediate</option><option value="advanced">Advanced</option></select></div>
+      </div>
+      <label class="chk"><input type="checkbox" id="pat"> I’m an athlete (adds extra training and recovery work)</label>
+      <button class="primary" id="psave">Create my plan</button>
+      <button class="link" id="pcancel">Cancel</button>
+    </div>
+    <p class="sub">Customize with AI</p>
+    <textarea id="cq" rows="2" maxlength="300" placeholder="e.g. I only have dumbbells. Avoid lunges, my knee hurts. Swap machines for free weights." style="margin-top:8px"></textarea>
+    <button class="primary" id="cgo" style="margin-top:10px">Update my plan</button>
+    <p class="msg" id="cmsg"></p>
+    <p class="sub">Ask your coach</p>
+    <textarea id="q" rows="2" maxlength="600" placeholder="e.g. How do I break a plateau on chest press?" style="margin-top:8px"></textarea>
+    <button class="primary" id="ask" style="margin-top:10px">Ask</button>
+    <div class="info" id="reply" hidden style="white-space:pre-wrap"></div>
+    <p class="hint">General fitness guidance, not medical advice.</p>
+  </div>
+
   <div class="card">
     <div class="hh">
       <p class="ct" style="margin:0">History</p>
@@ -134,7 +178,7 @@ p.hint{color:var(--muted);font-size:.82rem;margin:8px 0 0}
   var API='https://script.google.com/macros/s/AKfycbwGYKnc7fFzK6veQDYCJB0Asl9vDQaQnWjboDpbcSwlDndp_wh9b4o0wqQ9xjUyChsojQ/exec';
   var SKEY='workout-session-v2';
   var $=function(id){return document.getElementById(id)};
-  var session=null,pending=[],saved=[],mode='login',saving=false,prTimer=null;
+  var session=null,profile=null,pending=[],saved=[],mode='login',saving=false,prTimer=null;
 
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
   function p2(n){return String(n).padStart(2,'0')}
@@ -231,6 +275,7 @@ p.hint{color:var(--muted);font-size:.82rem;margin:8px 0 0}
     $('auth').hidden=true;$('app').hidden=false;
     $('hi').textContent='Hi, '+cap(session.u)+' 👋';
     pending=lget('workout-pending:'+session.u,[]);
+    profile=lget('workout-profile:'+session.u,null);renderCoach();
     $('ld').value=today();$('ld').max=today();$('hdate').max=today();$('hdate').value=today();
     $('hrange').value='week';$('exinfo').hidden=true;$('pr').hidden=true;
     msg('');render();refresh();
@@ -238,7 +283,9 @@ p.hint{color:var(--muted);font-size:.82rem;margin:8px 0 0}
   function savePending(){lset('workout-pending:'+session.u,pending)}
   function handleErr(e){if(e.auth)logout(e.message);else msg(e.message)}
   function refresh(){
-    return call(authReq({action:'history'})).then(function(j){saved=j.entries||[];render();updateInfo()}).catch(handleErr);
+    return call(authReq({action:'history'})).then(function(j){saved=j.entries||[];
+      if(j.profile){try{profile=JSON.parse(j.profile);lset('workout-profile:'+session.u,profile)}catch(e){}}
+      render();updateInfo();renderCoach()}).catch(handleErr);
   }
 
   function dayHtml(ds,pr){
@@ -356,6 +403,215 @@ p.hint{color:var(--muted);font-size:.82rem;margin:8px 0 0}
       $('ld').value=today();
       msg('Workout saved ✓',true);return refresh();
     }).catch(handleErr).then(function(){saving=false;render()});
+  };
+
+  // ---------- coach: plan builder ----------
+  var LIB={
+    chest:[['Barbell bench press',1],['Incline dumbbell press',1],['Chest press machine'],['Cable fly'],['Push-ups']],
+    back:[['Lat pulldown',1],['Seated cable row',1],['T-bar row',1],['Single-arm dumbbell row'],['Assisted pull-ups']],
+    shoulders:[['Overhead press',1],['Lateral raise'],['Rear delt fly'],['Face pull']],
+    biceps:[['Barbell curl'],['Hammer curl'],['Incline dumbbell curl']],
+    triceps:[['Triceps pushdown'],['Overhead triceps extension'],['Bench dips']],
+    quads:[['Barbell squat',1],['Leg press',1],['Walking lunges'],['Leg extension']],
+    hams:[['Romanian deadlift',1],['Hip thrust',1],['Lying leg curl']],
+    calves:[['Standing calf raise'],['Seated calf raise']],
+    core:[['Plank'],['Hanging knee raise'],['Cable crunch']]
+  };
+  var SES={
+    Push:[['chest',2],['shoulders',2],['triceps',2]],Pull:[['back',3],['biceps',2],['core',1]],
+    Legs:[['quads',2],['hams',2],['calves',1],['core',1]],Upper:[['chest',1],['back',2],['shoulders',1],['biceps',1],['triceps',1]],
+    Lower:[['quads',2],['hams',2],['calves',1],['core',1]],'Full body':[['chest',1],['back',1],['quads',1],['hams',1],['shoulders',1],['core',1]],
+    Chest:[['chest',4],['triceps',1]],Back:[['back',4],['biceps',1]],Shoulders:[['shoulders',4],['core',1]],
+    Arms:[['biceps',3],['triceps',3]],Core:[['core',3]]
+  };
+  var SPLITS={bro:['Chest','Back','Legs','Shoulders','Arms','Core'],ppl:['Push','Pull','Legs','Push','Pull','Legs'],ul:['Upper','Lower','Upper','Lower','Upper','Lower'],fb:['Full body','Full body','Full body','Full body','Full body','Full body']};
+  var GOALS={fatloss:'Fat loss',muscle:'Muscle gain',strength:'Strength',stamina:'Stamina / endurance',general:'General fitness'};
+  var SPLITN={bro:'One muscle a day',ppl:'Push / Pull / Legs',ul:'Upper / Lower',fb:'Full body'};
+  var REST={fatloss:'Rest 30-60 s between sets and keep moving.',muscle:'Rest 60-90 s between sets. Add weight when you hit the top of the rep range.',strength:'Rest 2-3 min on the main lifts, 60-90 s on the rest.',stamina:'Rest 30 s between sets to build work capacity.',general:'Rest 60-90 s between sets.'};
+  var DN=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  function rx(g,lv,comp,ath,name){
+    var sets=3,reps='8-12';
+    if(g==='strength'){sets=comp?4:3;reps=comp?'3-6':'8-10'}
+    else if(g==='muscle'){sets=comp?4:3;reps=comp?'6-10':'10-12'}
+    else if(g==='fatloss')reps='10-15';
+    else if(g==='stamina')reps='15-20';
+    if(lv==='beginner')sets=Math.max(2,sets-1);
+    if(lv==='advanced'&&comp)sets+=1;
+    if(ath&&comp)sets+=1;
+    return sets+' × '+(name==='Plank'?'30-45 s':reps);
+  }
+  function finisher(g,ath){
+    var f=[];
+    if(g==='fatloss')f.push('Finisher: 12-15 min incline walk or bike intervals (30 s hard / 60 s easy).');
+    if(g==='stamina')f.push('Conditioning: 10-15 min rower or bike, 1 min hard / 1 min easy.');
+    if(ath)f.push('Athlete block: 5 × 20 m sprints or 6 × 30 s intervals, then 5 min mobility.');
+    return f;
+  }
+  function restDay(g,ath,k){
+    if(ath){
+      var n=['20 min mobility and foam rolling.','25-30 min easy zone-2 cardio (you can still hold a conversation).','Sleep 7-9 h, hydrate and eat enough protein.'];
+      if(g==='stamina'&&k%2===1)n[1]='Aerobic intervals: 6 × (2 min hard / 2 min easy) after a 10 min warm-up.';
+      return{t:'Recovery day',notes:n};
+    }
+    if(g==='stamina')return{t:'Cardio day',notes:[k%2===0?'30-40 min steady zone-2 run, bike or swim.':'Intervals: 6 × (1 min hard / 2 min easy) after a 10 min warm-up.']};
+    if(g==='fatloss')return{t:'Active rest',notes:['8-10k steps or 25-30 min easy cardio.','Keep protein high and sleep 7+ hours.']};
+    return{t:'Rest day',notes:['Light walk or stretching if you like.']};
+  }
+  function buildPlan(p){
+    var days={3:[0,2,4],4:[0,1,3,4],5:[0,1,2,3,4],6:[0,1,2,3,4,5]}[p.days]||[0,2,4];
+    var sw=p.swaps||{},seq=SPLITS[p.split]||SPLITS.ppl,occ={},wk=[],si=0,rk=0;
+    for(var d=0;d<7;d++){
+      if(days.indexOf(d)>=0){
+        var name=seq[si++],o=occ[name]||0,items=[];occ[name]=o+1;
+        SES[name].forEach(function(grp){
+          var list=LIB[grp[0]];
+          for(var i=0;i<grp[1];i++){var e=list[(i+o)%list.length];items.push({ex:sw[e[0]]||e[0],orig:e[0],m:grp[0],rx:rx(p.goal,p.level,!!e[1],p.ath,e[0])})}
+        });
+        wk.push({day:d,title:name,items:items,notes:[REST[p.goal]].concat(finisher(p.goal,p.ath))});
+      }else{
+        var r=restDay(p.goal,p.ath,rk++);
+        wk.push({day:d,title:r.t,items:[],notes:r.notes});
+      }
+    }
+    return wk;
+  }
+  var swapOpen=null,aiAlt={},aiBusy='';
+  function pmsg(t,ok){var m=$('pmsg');m.textContent=t||'';m.style.color=ok?'var(--ok)':'var(--err)'}
+  function persist(){
+    lset('workout-profile:'+session.u,profile);
+    call(authReq({action:'saveProfile',profile:JSON.stringify(profile)})).catch(handleErr);
+  }
+  function renderCoach(){
+    var box=$('plan');
+    if(!profile){box.innerHTML='<p class="hint" style="margin:0">Tell me your goal and I’ll build your weekly plan.</p><button class="primary" id="mkplan" style="margin-top:12px">Build my plan</button>';return}
+    var ti=(new Date().getDay()+6)%7,sw=profile.swaps||{},nsw=Object.keys(sw).length;
+    var h='<div class="info" style="margin-top:0"><b>'+GOALS[profile.goal]+'</b> · '+SPLITN[profile.split]+' · '+profile.days+' days/week · '+cap(profile.level)+(profile.ath?' · Athlete':'')+'</div>';
+    if(profile.split==='bro'&&profile.days<5)h+='<p class="hint">One muscle a day works best with 5 or more days.</p>';
+    buildPlan(profile).forEach(function(d){
+      var names=d.items.map(function(i){return i.ex});
+      var open=d.day===ti||(swapOpen&&swapOpen.day===d.day);
+      h+='<details class="pl"'+(open?' open':'')+'><summary><b>'+DN[d.day]+'</b> · '+esc(d.title)+(d.day===ti?'<span class="badge">Today</span>':'')+'</summary>';
+      d.items.forEach(function(it){
+        h+='<div class="set"><span>'+esc(it.ex)+'<small>'+it.rx+'</small></span><button class="ghost" data-swap="'+esc(it.orig)+'" data-day="'+d.day+'">Swap</button><button class="ghost" data-log="'+esc(it.ex)+'">Log</button></div>';
+        if(swapOpen&&swapOpen.orig===it.orig&&swapOpen.day===d.day){
+          var opts=[];
+          if(sw[it.orig])opts.push(it.orig);
+          LIB[it.m].forEach(function(e){if(e[0]!==it.ex&&names.indexOf(e[0])<0&&opts.indexOf(e[0])<0)opts.push(e[0])});
+          h+='<div class="alt"><p class="hint" style="margin-top:0">Alternatives for <b>'+esc(it.ex)+'</b> (same muscle):</p><div class="chips">'
+            +opts.map(function(n){return '<button class="chip" data-orig="'+esc(it.orig)+'" data-new="'+esc(n)+'">'+esc(n)+(n===it.orig?' (original)':'')+'</button>'}).join('')+'</div>';
+          var ai=aiAlt[it.orig]||[];
+          if(ai.length)h+='<p class="hint">AI suggestions:</p><div class="chips">'+ai.map(function(a){return '<button class="chip" data-orig="'+esc(it.orig)+'" data-new="'+esc(a.name)+'">'+esc(a.name)+(a.why?'<small>'+esc(a.why)+'</small>':'')+'</button>'}).join('')+'</div>';
+          h+='<button class="ghost" data-ai="'+esc(it.orig)+'"'+(aiBusy?' disabled':'')+'>'+(aiBusy===it.orig?'Asking AI…':'✨ Ask AI for more options')+'</button></div>';
+        }
+      });
+      h+=d.notes.map(function(n){return '<p class="hint">• '+esc(n)+'</p>'}).join('')+'</details>';
+    });
+    box.innerHTML=h+'<div style="display:flex;gap:8px;margin-top:12px"><button class="ghost" id="chplan">Change plan</button>'+(nsw?'<button class="ghost" id="rsw">Reset my swaps ('+nsw+')</button>':'')+'</div>';
+  }
+  function parseJson(t){
+    t=String(t||'').replace(/```json|```/g,'').trim();
+    try{return JSON.parse(t)}catch(e){}
+    var a=t.indexOf('{'),b=t.lastIndexOf('}');
+    if(a>=0&&b>a){try{return JSON.parse(t.slice(a,b+1))}catch(e){}}
+    throw new Error('The coach replied in an unexpected format. Please try again.');
+  }
+  function askAlt(orig){
+    if(aiBusy||!swapOpen)return;
+    var day=buildPlan(profile)[swapOpen.day],cur=null;
+    day.items.forEach(function(i){if(i.orig===orig)cur=i});
+    if(!cur)return;
+    aiBusy=orig;pmsg('');renderCoach();
+    var q='Suggest 4 alternatives to "'+cur.ex+'" that train the same muscle group ('+cur.m+'), suited to my goal and level. Do not repeat: '+day.items.map(function(i){return i.ex}).join(', ')+'. Reply with JSON only: {"alternatives":[{"name":"exercise name","why":"max 8 words"}]}';
+    call(authReq({action:'coach',mode:'json',question:q,context:coachContext()})).then(function(j){
+      var o=parseJson(j.reply);
+      aiAlt[orig]=(o.alternatives||[]).slice(0,4).filter(function(a){return a&&a.name}).map(function(a){return{name:String(a.name).slice(0,40),why:String(a.why||'').slice(0,60)}});
+      if(!aiAlt[orig].length)pmsg('No suggestions this time. Try again.');
+    }).catch(function(e){if(e.auth)logout(e.message);else pmsg(e.message)}).then(function(){aiBusy='';renderCoach()});
+  }
+  function openForm(){
+    var p=profile||{goal:'muscle',split:'ppl',days:5,level:'intermediate',ath:false};
+    $('pg').value=p.goal;$('ps').value=p.split;$('pdays').value=String(p.days);$('plv').value=p.level;$('pat').checked=!!p.ath;
+    $('plan').hidden=true;$('pform').hidden=false;
+  }
+  $('plan').addEventListener('click',function(e){
+    var t=(e.target.closest&&e.target.closest('button'))||e.target;
+    var g=function(a){return t.getAttribute&&t.getAttribute(a)};
+    if(g('data-log')){
+      $('ex').value=g('data-log');$('ex').dispatchEvent(new Event('change'));
+      $('ex').scrollIntoView({behavior:'smooth',block:'center'});$('r').focus();return;
+    }
+    if(g('data-swap')){
+      var o=g('data-swap'),dy=parseInt(g('data-day'),10);
+      swapOpen=(swapOpen&&swapOpen.orig===o&&swapOpen.day===dy)?null:{orig:o,day:dy};pmsg('');renderCoach();return;
+    }
+    if(g('data-new')){
+      var og=g('data-orig'),nw=g('data-new');
+      profile.swaps=profile.swaps||{};
+      if(nw===og)delete profile.swaps[og];else profile.swaps[og]=nw;
+      swapOpen=null;persist();renderCoach();return;
+    }
+    if(g('data-ai')){askAlt(g('data-ai'));return}
+    if(t.id==='rsw'){profile.swaps={};swapOpen=null;persist();renderCoach();return}
+    if(t.id==='mkplan'||t.id==='chplan')openForm();
+  });
+  $('pcancel').onclick=function(){$('pform').hidden=true;$('plan').hidden=false};
+  $('psave').onclick=function(){
+    profile={goal:$('pg').value,split:$('ps').value,days:parseInt($('pdays').value,10),level:$('plv').value,ath:$('pat').checked,swaps:(profile&&profile.swaps)||{}};
+    lset('workout-profile:'+session.u,profile);
+    $('pform').hidden=true;$('plan').hidden=false;renderCoach();
+    call(authReq({action:'saveProfile',profile:JSON.stringify(profile)})).catch(handleErr);
+  };
+
+  // ---------- coach: customize ----------
+  function cmsg(t,ok){var m=$('cmsg');m.textContent=t||'';m.style.color=ok?'var(--ok)':'var(--err)'}
+  $('cgo').onclick=function(){
+    if(!profile){cmsg('Build a plan first.');return}
+    var req=$('cq').value.trim();
+    if(!req){$('cq').focus();return}
+    var cur={},list=[];
+    buildPlan(profile).forEach(function(d){d.items.forEach(function(it){
+      var k=it.ex.toLowerCase();
+      if(!cur[k]){cur[k]=[];list.push(it.ex)}
+      if(cur[k].indexOf(it.orig)<0)cur[k].push(it.orig);
+    })});
+    var q='My plan exercises: '+list.join(', ')+'. My request: "'+req+'". Replace only the exercises that need to change, keeping the same muscle group for each. Reply with JSON only: {"swaps":[{"from":"exact name from my list","to":"replacement exercise"}],"note":"one short sentence"}';
+    $('cgo').disabled=true;$('cgo').textContent='Updating…';cmsg('');
+    call(authReq({action:'coach',mode:'json',question:q,context:coachContext()})).then(function(j){
+      var o=parseJson(j.reply),n=0;
+      profile.swaps=profile.swaps||{};
+      (o.swaps||[]).slice(0,12).forEach(function(x){
+        var k=String(x.from||'').toLowerCase(),to=String(x.to||'').trim().slice(0,40);
+        if(cur[k]&&to){cur[k].forEach(function(og){
+          if(to.toLowerCase()===og.toLowerCase())delete profile.swaps[og];else profile.swaps[og]=to;
+        });n++}
+      });
+      if(n){persist();renderCoach();$('cq').value=''}
+      cmsg((o.note?String(o.note).slice(0,200)+' ':'')+(n?'Updated '+n+' exercise'+(n>1?'s':'')+'.':'No changes were needed.'),!!n);
+    }).catch(function(e){if(e.auth)logout(e.message);else cmsg(e.message)}).then(function(){$('cgo').disabled=false;$('cgo').textContent='Update my plan'});
+  };
+
+  // ---------- coach: ask ----------
+  function coachContext(){
+    var c=[];
+    if(profile){
+      c.push('Goal: '+GOALS[profile.goal]+'; split: '+SPLITN[profile.split]+'; '+profile.days+' days/week; level: '+profile.level+(profile.ath?'; athlete':''));
+      var td=buildPlan(profile)[(new Date().getDay()+6)%7];
+      c.push('Today\'s plan: '+td.title+(td.items.length?' ('+td.items.map(function(i){return i.ex+' '+i.rx}).join(', ')+')':''));
+    }else c.push('No plan created yet.');
+    var rec=sortedSaved().slice(-8).map(function(e){return e.date+' '+e.exercise+': '+fmt(e)});
+    c.push('Recent workouts: '+(rec.length?rec.join('; '):'none yet'));
+    return c.join('\n');
+  }
+  $('ask').onclick=function(){
+    var q=$('q').value.trim(),b=$('reply');
+    if(!q){$('q').focus();return}
+    $('ask').disabled=true;$('ask').textContent='Thinking…';b.hidden=false;b.style.color='var(--muted)';b.textContent='…';
+    call(authReq({action:'coach',question:q,context:coachContext()})).then(function(j){
+      b.style.color='var(--text)';b.textContent=j.reply;
+    }).catch(function(e){
+      if(e.auth){logout(e.message);return}
+      b.style.color='var(--err)';b.textContent=e.message;
+    }).then(function(){$('ask').disabled=false;$('ask').textContent='Ask'});
   };
 
   session=lget(SKEY,null);
